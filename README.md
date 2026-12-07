@@ -54,7 +54,7 @@ vagrant up --provider=libvirt
 
 ---
 
-## Connecting to the VM (RDP)
+## Connecting to the VM
 
 ### 1. Get the VM IP address
 
@@ -62,7 +62,15 @@ vagrant up --provider=libvirt
 vagrant winrm-config | grep HostName
 ```
 
-### 2. Open a graphical session
+### 2. SSH (PowerShell — recommended for CLI)
+
+OpenSSH Server is automatically provisioned on first boot with PowerShell as the default shell:
+
+```bash
+ssh vagrant@<VM_IP>
+```
+
+### 3. RDP (Graphical session)
 
 - **From WSL (via WSLg):**
   ```bash
@@ -107,4 +115,4 @@ vagrant snapshot delete clean-state
 
 Everything is configured in [`Vagrantfile`](./Vagrantfile):
 - **CPU / RAM**: adjust `v.cpus` and `v.memory`.
-- **Automated scripts**: uncomment the `config.vm.provision "shell"` block to run PowerShell scripts on boot.
+- **Automated scripts**: edit or add `config.vm.provision "shell"` blocks to run PowerShell scripts on boot (OpenSSH Server is provisioned by default).
