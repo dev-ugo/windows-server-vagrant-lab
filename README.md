@@ -116,3 +116,10 @@ vagrant snapshot delete clean-state
 Everything is configured in [`Vagrantfile`](./Vagrantfile):
 - **CPU / RAM**: adjust `v.cpus` and `v.memory`.
 - **Automated scripts**: edit or add `config.vm.provision "shell"` blocks to run PowerShell scripts on boot (OpenSSH Server is provisioned by default).
+
+---
+
+## Lab Notes
+
+Step-by-step notes, commands, and troubleshooting from each practice lab:
+- [01 — OpenSSH Server & PowerShell basics](./docs/01-openssh-powershell.md)
