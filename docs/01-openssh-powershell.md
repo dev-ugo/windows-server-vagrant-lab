@@ -1,57 +1,57 @@
-# Lab 1 — Accès SSH (OpenSSH Server) & bases PowerShell
+# Lab 1 — SSH Access (OpenSSH Server) & PowerShell Basics
 
-## Objectif
+## Goal
 
-Pouvoir administrer `win-srv-01` directement en ligne de commande depuis WSL via `ssh`, avec **PowerShell** comme shell par défaut (plus léger et pratique que RDP, et proche des pratiques d'administration Windows Server Core en production).
-
----
-
-## Concepts clés découverts
-
-- **Windows Capabilities** : fonctionnalités optionnelles installées en ligne (`Get-WindowsCapability`, `Add-WindowsCapability`).
-- **Pipeline PowerShell (`|`)** : contrairement à Linux qui transmet du texte, PowerShell transmet des **objets** que l'on filtre avec `Where-Object` ou `Select-Object`.
-- **Services Windows** : enregistrer, démarrer et configurer un service (`New-Service`, `Start-Service`, `Set-Service`, `Get-Service`).
-- **Pare-feu Windows** : inspecter et gérer les règles réseau (`Get-NetFirewallRule`, `New-NetFirewallRule`).
-- **Registre Windows en PowerShell** : les ruches comme `HKLM:\` se manipulent comme des dossiers (`New-ItemProperty`).
+Administer `win-srv-01` directly from WSL over `ssh` with **PowerShell** as the default shell (lighter and more convenient than RDP, and aligned with real-world Windows Server Core administration).
 
 ---
 
-## Étapes réalisées
+## Key Concepts
 
-### 1. Sauvegarde de sécurité (snapshot)
+- **Windows Capabilities**: optional features installed online (`Get-WindowsCapability`, `Add-WindowsCapability`).
+- **PowerShell Pipeline (`|`)**: unlike Linux pipes (which pass text), PowerShell passes **objects** that can be filtered with `Where-Object` or projected with `Select-Object`.
+- **Windows Services**: registering, starting, and configuring services (`New-Service`, `Start-Service`, `Set-Service`, `Get-Service`).
+- **Windows Firewall**: inspecting and managing network rules (`Get-NetFirewallRule`, `New-NetFirewallRule`).
+- **Windows Registry in PowerShell**: registry hives such as `HKLM:\` are navigated and modified like filesystem paths (`New-ItemProperty`).
 
-Avant toute modification sur la VM :
+---
+
+## Steps Performed
+
+### 1. Save a clean snapshot
+
+Before making changes to the VM:
 
 ```bash
 vagrant snapshot save clean-state
 ```
 
-> Permet de revenir à un état propre à tout moment avec `vagrant snapshot restore clean-state`.
+> Lets you roll back to a clean state at any time with `vagrant snapshot restore clean-state`.
 
-### 2. Vérifier et installer OpenSSH Server (en PowerShell Admin)
+### 2. Check and install OpenSSH Server (PowerShell Admin)
 
 ```powershell
-# Vérifier l'état des fonctionnalités OpenSSH
+# Check OpenSSH capability status
 Get-WindowsCapability -Online | Where-Object Name -like 'OpenSSH*'
 
-# Installer OpenSSH Server
+# Install OpenSSH Server
 Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
 ```
 
-### 3. Diagnostic rencontré : service `sshd` introuvable
+### 3. Troubleshooting: `sshd` service not found
 
-Même avec `OpenSSH.Server` en état `Installed` (et après `Restart-Computer`), `Start-Service sshd` renvoyait `Cannot find any service with service name 'sshd'`.
+Even with `OpenSSH.Server` showing `State : Installed` (and after `Restart-Computer`), `Start-Service sshd` failed with `Cannot find any service with service name 'sshd'`.
 
-**Diagnostic :**
+**Diagnosis:**
 
 ```powershell
 Get-Service *ssh*
 Get-ChildItem C:\Windows\System32\OpenSSH
 ```
 
-- `sshd.exe` était bien présent sur le disque, mais le service Windows n'était pas enregistré (comportement fréquent sur les images pré-construites/Sysprep).
+- `sshd.exe` was present on disk, but the Windows service had not been registered (common on pre-built/Sysprep images).
 
-**Résolution — enregistrer le service manuellement :**
+**Fix — register and start the service manually:**
 
 ```powershell
 New-Service -Name sshd -DisplayName "OpenSSH SSH Server" -BinaryPathName "C:\Windows\System32\OpenSSH\sshd.exe" -StartupType Automatic
@@ -59,25 +59,25 @@ Start-Service sshd
 Get-Service sshd
 ```
 
-### 4. Vérifier le pare-feu Windows (port 22)
+### 4. Verify the Windows Firewall rule (port 22)
 
 ```powershell
 Get-NetFirewallRule -Name *ssh* | Select-Object Name, DisplayName, Enabled, Action
 ```
 
-Résultat attendu : `OpenSSH-Server-In-TCP` avec `Enabled : True` et `Action : Allow`.
+Expected output: `OpenSSH-Server-In-TCP` with `Enabled : True` and `Action : Allow`.
 
-### 5. Définir PowerShell comme shell SSH par défaut
+### 5. Set PowerShell as the default SSH shell
 
-Par défaut, OpenSSH sur Windows ouvre `cmd.exe`. On change cette clé de registre pour obtenir directement PowerShell :
+By default, OpenSSH on Windows spawns `cmd.exe`. Update the registry key to launch PowerShell instead:
 
 ```powershell
 New-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -Value "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -PropertyType String -Force
 ```
 
-### 6. Raccourci SSH côté WSL
+### 6. SSH shortcut on WSL
 
-Dans `~/.ssh/config` (avec `chmod 600 ~/.ssh/config`) :
+In `~/.ssh/config` (with `chmod 600 ~/.ssh/config`):
 
 ```sshconfig
 Host win-srv
@@ -85,7 +85,7 @@ Host win-srv
     User vagrant
 ```
 
-Connexion rapide depuis n'importe quel dossier WSL :
+Quick connection from any directory in WSL:
 
 ```bash
 ssh win-srv
@@ -93,6 +93,6 @@ ssh win-srv
 
 ---
 
-## Automatisation
+## Automation
 
-Toutes les étapes côté Windows (installation, création du service `sshd`, règle pare-feu, shell PowerShell par défaut) ont été intégrées dans le bloc `config.vm.provision "shell"` du [`Vagrantfile`](../Vagrantfile) pour qu'une nouvelle VM soit prête dès le premier `vagrant up`.
+All Windows-side steps (capability installation, `sshd` service registration, firewall rule, PowerShell default shell) are automated in the `config.vm.provision "shell"` block of [`Vagrantfile`](../Vagrantfile), so any fresh `vagrant up` is SSH-ready out of the box.
